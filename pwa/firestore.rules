@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function configPath() { return /databases/$(database)/documents/config/app; }
+    // 許可リストに載っている、確認済みメールの本人だけ
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(configPath()).data.allowedEmails;
+    }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function isNum(v, min, max) { return v is number && v >= min && v <= max; }
+    function isDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function bodySize(d) {
+      return (d.heightCm == null || isNum(d.heightCm, 50, 250))
+        && (d.weightKg == null || isNum(d.weightKg, 20, 400));
+    }
+
+    // 許可リストはコンソールでだけ編集する
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid} {
+      function validGoal(g) {
+        return g.keys().hasOnly(['totalKg', 'deadline', 'isProvisional'])
+          && isNum(g.totalKg, 1, 2000) && isDate(g.deadline) && g.isProvisional is bool;
+      }
+      function validUser(d) {
+        return d.keys().hasOnly(['displayName', 'heightCm', 'weightKg', 'goal', 'monthlyOverride', 'nextGymDate', 'shoulderNow'])
+          && isStr(d.displayName, 1, 20)
+          && bodySize(d)
+          && validGoal(d.goal)
+          && (d.monthlyOverride == null
+            || (d.monthlyOverride.month.matches('^[0-9]{4}-[0-9]{2}$') && isNum(d.monthlyOverride.totalKg, 1, 2000)))
+          && (d.nextGymDate == null || isDate(d.nextGymDate))
+          && (d.shoulderNow == null
+            || (d.shoulderNow.status in ['ok', 'uneasy', 'pain'] && isDate(d.shoulderNow.date) && isDate(d.shoulderNow.since)));
+      }
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validUser(request.resource.data);
+      allow list, delete: if false;
+
+      match /exercises/{id} {
+        function validExercise(d) {
+          return d.keys().hasOnly(['name', 'bodyPart', 'equipment', 'big3', 'unit', 'perSide', 'archived', 'order'])
+            && isStr(d.name, 1, 40)
+            && d.bodyPart in ['chest', 'back', 'legs', 'shoulders', 'arms', 'abs']
+            && d.equipment in ['barbell', 'dumbbell', 'machine', 'bodyweight']
+            && (d.big3 == null || d.big3 in ['squat', 'bench', 'deadlift'])
+            && d.unit in ['reps', 'seconds']
+            && d.perSide is bool && d.archived is bool && isNum(d.order, 0, 10000);
+        }
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validExercise(request.resource.data);
+        // 過去の記録から参照されるため、消さずに archived にする
+        allow delete: if false;
+      }
+
+      match /sessions/{id} {
+        function validSession(d) {
+          return d.keys().hasOnly(['date', 'place', 'exerciseId', 'sets', 'memo', 'shoulder', 'target', 'source', 'createdAt', 'updatedAt'])
+            && isDate(d.date)
+            && d.place in ['home', 'gym']
+            && isStr(d.exerciseId, 1, 100)
+            && d.sets is list && d.sets.size() >= 1 && d.sets.size() <= 30
+            && isStr(d.memo, 0, 1000)
+            && (d.shoulder == null || d.shoulder in ['ok', 'uneasy', 'pain'])
+            && (d.target == null
+              || (isNum(d.target.weight, 0, 1000) && isNum(d.target.reps, 1, 1000) && isNum(d.target.sets, 1, 30)))
+            && d.source in ['app', 'v1']
+            && d.createdAt is number && d.updatedAt is number;
+        }
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSession(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /rivals/{id} {
+        function validRival(d) {
+          return d.keys().hasOnly(['displayName', 'heightCm', 'weightKg', 'linkedUid', 'records'])
+            && isStr(d.displayName, 1, 20)
+            && bodySize(d)
+            // 友達の参加機能を作るまでは、他人の uid とつなげない
+            && d.linkedUid == null
+            && d.records is list && d.records.size() <= 500;
+        }
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRival(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}

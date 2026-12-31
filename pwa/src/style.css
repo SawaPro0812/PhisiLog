@@ -1,0 +1,168 @@
+@import 'tailwindcss';
+
+/* 数字と英字だけに使う。日本語は端末の書体のまま */
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2') format('woff2');
+}
+
+/*
+ * 見た目の決まり(パワーリフティングの試技表がモチーフ)
+ * - カードや影、角丸で囲まない。罫線と余白で区切る
+ * - go(オレンジ)は「今やること」だけに使う
+ * - 終わったものは ink で塗りつぶす
+ * - 重量・回数は細長い数字書体で大きく出す
+ */
+@theme {
+  --color-ink: #15181d;
+  --color-sub: #575e69;
+  --color-line: #d3d6db;
+  --color-paper: #ffffff;
+  --color-go: #ff7a1a;
+  --color-danger: #b91c1c;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, sans-serif;
+  --font-num: 'Barlow Condensed', 'Arial Narrow', -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+}
+
+:root {
+  --tabbar: calc(52px + env(safe-area-inset-bottom));
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--color-paper);
+}
+body {
+  margin: 0;
+  color: var(--color-ink);
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a,
+summary {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+}
+button:not(:disabled):active,
+a:active {
+  opacity: 0.6;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+@layer base {
+  /* 16px 未満だと iOS が入力時に画面を拡大する */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  .page {
+    margin-inline: auto;
+    max-width: 480px;
+    min-height: 100dvh;
+    padding: calc(env(safe-area-inset-top) + 8px) 20px 32px;
+  }
+  .page-tab {
+    padding-bottom: calc(var(--tabbar) + 24px);
+  }
+  .num {
+    font-family: var(--font-num);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  /* 見出しの下の太い罫線 */
+  .rule {
+    border-bottom: 2px solid var(--color-ink);
+  }
+  .btn {
+    display: flex;
+    min-height: 52px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 16px;
+    font-weight: 700;
+  }
+  .btn-go {
+    background: var(--color-go);
+    color: var(--color-ink);
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-line {
+    border: 2px solid var(--color-ink);
+  }
+  /* 項目名が左、値が右に並ぶ入力行 */
+  .row {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .row > input,
+  .row > select {
+    min-width: 0;
+    flex: 1;
+    min-height: 48px;
+    background: transparent;
+    text-align: right;
+  }
+  .row > input[inputmode='decimal'],
+  .row > input[type='date'] {
+    font-family: var(--font-num);
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .row > input[type='date'] {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .row > input::placeholder {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--color-sub);
+  }
+  /* 横並びの選択。選んだものだけ塗る */
+  .pick {
+    display: flex;
+    border: 2px solid var(--color-ink);
+  }
+  .pick > button {
+    min-height: 44px;
+    flex: 1;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pick > button + button {
+    border-left: 2px solid var(--color-ink);
+  }
+  .pick > button[aria-pressed='true'] {
+    background: var(--color-ink);
+    color: #fff;
+  }
+}
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}

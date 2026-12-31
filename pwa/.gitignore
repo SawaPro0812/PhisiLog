@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.emulator-data/
+.migration/
+*.local
+*.log
+.firebase/
+# ルートの .gitignore で除外されているが、pwa では管理する
+!package-lock.json
+!.env.example
+!.env.development
