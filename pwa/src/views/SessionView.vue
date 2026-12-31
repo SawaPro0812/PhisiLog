@@ -4,15 +4,17 @@ import { useRoute, useRouter } from 'vue-router';
 import { Check, Trash2 } from '@lucide/vue';
 import NumberStepper from '@/components/NumberStepper.vue';
 import PlateLoad from '@/components/PlateLoad.vue';
+import SetValue from '@/components/SetValue.vue';
+import ShoulderPick from '@/components/ShoulderPick.vue';
 import SubHeader from '@/components/SubHeader.vue';
 import { confirmDialog } from '@/composables/useConfirm';
-import { isDateStr } from '@/domain/date';
+import { formatMd, isDateStr } from '@/domain/date';
 import { calibrationSets } from '@/domain/defaultExercises';
 import { clearDraft, loadDraft, saveDraft, type Draft } from '@/domain/draft';
 import { repUnit, targetText } from '@/domain/format';
 import { prescribe, stepWeight } from '@/domain/progression';
-import { formatKg, liftMaxes } from '@/domain/strength';
-import { SHOULDER_LABEL, type Session, type SetRecord, type ShoulderStatus } from '@/domain/types';
+import { liftMaxes } from '@/domain/strength';
+import type { Session, SetRecord } from '@/domain/types';
 import { useAppStore } from '@/stores/app';
 import { useUiStore } from '@/stores/ui';
 
@@ -26,6 +28,8 @@ const exercise = app.exerciseById.get(editing?.exerciseId ?? String(route.query.
 if (!exercise) void router.replace('/');
 
 const calibrating = ref(false);
+/** 開いたときの日付。画面の中で日付を変えても、同じ下書きに書き続ける */
+const openedOn = isDateStr(route.query.date) && route.query.date <= app.today ? route.query.date : app.today;
 const form = reactive<Draft>(initial());
 
 function initial(): Draft {
@@ -41,7 +45,7 @@ function initial(): Draft {
   if (!exercise) return empty;
   if (editing) return JSON.parse(JSON.stringify({ ...empty, ...pick(editing) })) as Draft;
 
-  const date = isDateStr(route.query.date) && route.query.date <= app.today ? route.query.date : app.today;
+  const date = openedOn;
   const before = app.sessions.filter((s) => s.date <= date);
   const place =
     route.query.place === 'gym' || (!route.query.place && exercise.equipment === 'barbell') ? 'gym' : 'home';
@@ -50,8 +54,8 @@ function initial(): Draft {
   const cal = measured ? null : calibrationSets(lift);
   calibrating.value = !!cal;
 
-  const draft = loadDraft();
-  if (draft && draft.exerciseId === exercise.id && draft.date === date) return draft;
+  const draft = loadDraft(exercise.id, date);
+  if (draft) return draft;
 
   if (cal) return { ...empty, exerciseId: exercise.id, date, place, sets: cal };
   const { weight, reps, sets } = prescribe(exercise, before, app.shoulder);
@@ -74,7 +78,7 @@ const sessionId = editing?.id ?? app.newSessionId();
 let finished = false;
 if (!editing && exercise)
   watch(form, (v) => {
-    if (!finished) saveDraft(v);
+    if (!finished) saveDraft(v, openedOn);
   });
 
 /** 自分で選んだセット。選んでいなければ、次にやるセットを開く */
@@ -92,8 +96,10 @@ watch(active, async (i) => {
 });
 const current = computed(() => (active.value === null ? null : form.sets[active.value]));
 const doneCount = computed(() => form.sets.filter((s) => s.done).length);
+/** 直前に終えたセット。押し間違えたら、その行からすぐ取り消せる */
+const lastDone = computed(() => (editing ? -1 : form.sets.map((s) => s.done).lastIndexOf(true)));
 const asksShoulder = exercise?.bodyPart === 'chest' || exercise?.bodyPart === 'shoulders';
-const shoulderOptions: ShoulderStatus[] = ['ok', 'uneasy', 'pain'];
+const shoulderBelow = computed(() => asksShoulder && !editing && active.value === null && doneCount.value > 0);
 const repStep = exercise?.unit === 'seconds' ? 5 : 1;
 /** 計測の日は1セットごとに重量が違うので、変更を後ろへ引き継がない */
 const carries = !editing && !calibrating.value;
@@ -108,14 +114,22 @@ function change(i: number, key: 'weight' | 'reps', value: number): void {
 function tapRow(i: number): void {
   picked.value = active.value === i ? null : i;
 }
+/** 汗をかいた手で二度触れても、次のセットや保存まで進まないようにする */
+const DOUBLE_TAP_MS = 600;
+let lockedUntil = 0;
+function finish(): void {
+  if (Date.now() >= lockedUntil) void save();
+}
 /** 画面下のボタン。セットを順に終え、すべて終えたら記録する */
 function advance(): void {
+  if (Date.now() < lockedUntil) return;
   if (editing || !current.value) {
     void save();
     return;
   }
   current.value.done = true;
   picked.value = null;
+  lockedUntil = Date.now() + DOUBLE_TAP_MS;
 }
 function undo(i: number): void {
   form.sets[i].done = false;
@@ -162,7 +176,7 @@ async function save(): Promise<void> {
     return;
   }
   finished = true;
-  if (!editing) clearDraft();
+  if (!editing) clearDraft(exercise.id, openedOn);
   ui.toast(editing ? '変更を保存しました' : `${exercise.name}を記録しました`);
   if (editing || form.date !== app.today) {
     ui.selectedDate = form.date;
@@ -174,7 +188,7 @@ async function discard(): Promise<void> {
   if (doneCount.value && !(await confirmDialog({ message: '入力した内容を消しますか?', okText: '消す', danger: true })))
     return;
   finished = true;
-  clearDraft();
+  if (exercise) clearDraft(exercise.id, openedOn);
   void router.replace('/');
 }
 async function remove(): Promise<void> {
@@ -188,7 +202,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <main v-if="exercise" class="page !pb-40">
+  <main v-if="exercise" class="page !pb-60">
     <SubHeader :title="exercise.name" :fallback="editing ? '/log' : '/'">
       <button
         v-if="editing"
@@ -201,8 +215,11 @@ async function remove(): Promise<void> {
       <button v-else class="-mr-2 min-h-11 px-2 text-sm font-bold" @click="discard">やめる</button>
     </SubHeader>
 
-    <p v-if="calibrating" class="border-b border-line py-3 text-sm leading-relaxed">
-      計測の日です。軽い重量から上げ、「あと2〜3回できそう」なところで終えてください。残りのセットは記録に入りません。
+    <p v-if="!editing && form.date !== app.today" class="-mx-5 bg-ink px-5 py-3 font-bold text-white">
+      {{ formatMd(form.date) }}の記録
+    </p>
+    <p v-if="calibrating" class="note border-b border-line py-3">
+      計測の日です。<wbr />軽い重量から<wbr />5回ずつ上げます。<wbr />挙げなかったセットは<wbr />記録に入りません。
     </p>
     <p v-else-if="form.target && !editing" class="border-b border-line py-2 text-sm">
       目標 {{ targetText(exercise, form.target) }}
@@ -215,21 +232,33 @@ async function remove(): Promise<void> {
         class="-mx-5 border-b px-5"
         :class="s.done ? 'border-white/25 bg-ink text-white' : 'border-line'"
       >
-        <button
-          class="flex min-h-13 w-full items-center gap-4 text-left"
-          :aria-expanded="active === i"
-          :aria-label="`${i + 1}セット目 ${s.weight}kg ${s.reps}${repUnit(exercise)}${s.done ? ' 完了' : ''}`"
-          @click="tapRow(i)"
-        >
-          <span class="num w-5 text-lg">{{ i + 1 }}</span>
-          <span v-if="active !== i" class="num flex-1 text-[28px] leading-none">
-            <template v-if="s.weight || exercise.equipment !== 'bodyweight'"
-              >{{ formatKg(s.weight) }}<span class="text-base">kg</span><span class="mx-2 text-base">×</span></template
-            >{{ s.reps }}<span class="text-sm">{{ repUnit(exercise) }}</span>
-          </span>
-          <span v-else class="flex-1 text-sm font-bold">{{ s.done ? '直す' : 'つぎ' }}</span>
-          <Check v-if="s.done" :size="24" aria-hidden="true" />
-        </button>
+        <div class="flex items-center">
+          <button
+            class="flex min-h-13 min-w-0 flex-1 items-center gap-4 text-left"
+            :aria-expanded="active === i"
+            :aria-label="`${i + 1}セット目 ${s.weight}kg ${s.reps}${repUnit(exercise)}${s.done ? ' 完了' : ''}`"
+            @click="tapRow(i)"
+          >
+            <span class="num w-5 text-lg">{{ i + 1 }}</span>
+            <SetValue
+              v-if="active !== i"
+              :exercise="exercise"
+              :weight="s.weight"
+              :reps="s.reps"
+              class="flex-1 text-[28px] leading-none"
+            />
+            <span v-else class="flex-1 text-sm font-bold">{{ s.done ? '直す' : 'つぎ' }}</span>
+            <Check v-if="s.done && lastDone !== i" :size="24" aria-hidden="true" />
+          </button>
+          <button
+            v-if="lastDone === i && active !== i"
+            class="-mr-2 min-h-13 shrink-0 px-2 text-sm font-bold underline underline-offset-4"
+            :aria-label="`${i + 1}セット目の完了を取り消す`"
+            @click="undo(i)"
+          >
+            取り消す
+          </button>
+        </div>
         <div v-if="active === i" class="-mx-5 bg-paper px-5 pt-1 pb-4 text-ink">
           <div class="grid grid-cols-2 gap-4">
             <NumberStepper
@@ -255,6 +284,9 @@ async function remove(): Promise<void> {
             <template v-if="exercise.equipment === 'dumbbell'">重量は片方の重さ。</template
             ><template v-if="exercise.perSide">回数は片側ずつの数。</template>
           </p>
+          <p v-if="calibrating && !s.done" class="note mt-3 font-bold">
+            5回挙げて、<wbr />あと2〜3回が限界と感じたら、<wbr />その重さで終わりです。
+          </p>
           <div v-if="picked === i" class="mt-2 flex gap-6 text-sm font-bold">
             <button v-if="s.done && !editing" class="min-h-11 underline underline-offset-4" @click="undo(i)">
               完了を取り消す
@@ -278,19 +310,7 @@ async function remove(): Promise<void> {
       セットを追加
     </button>
 
-    <section v-if="asksShoulder" class="mt-3">
-      <h2 class="mb-2 text-sm font-bold">肩の状態<span class="font-normal text-sub">(省略できます)</span></h2>
-      <div class="pick">
-        <button
-          v-for="s in shoulderOptions"
-          :key="s"
-          :aria-pressed="form.shoulder === s"
-          @click="form.shoulder = form.shoulder === s ? null : s"
-        >
-          {{ SHOULDER_LABEL[s] }}
-        </button>
-      </div>
-    </section>
+    <ShoulderPick v-if="asksShoulder && doneCount && !shoulderBelow" v-model="form.shoulder" class="mt-3" />
 
     <details class="mt-4 border-t border-line" :open="!!editing || !!form.memo">
       <summary class="flex min-h-13 cursor-pointer items-center text-sm font-bold">メモ・日付・場所</summary>
@@ -311,16 +331,27 @@ async function remove(): Promise<void> {
 
     <div class="fixed inset-x-0 bottom-0 z-20 bg-paper" style="padding-bottom: env(safe-area-inset-bottom)">
       <div class="mx-auto max-w-[480px]">
-        <button
-          v-if="!editing && active !== null && doneCount"
-          class="min-h-12 w-full border-t-2 border-ink text-sm font-bold"
-          @click="save"
-        >
-          {{ doneCount }}セットで記録を終える
-        </button>
-        <button class="btn btn-go !min-h-18 text-xl" :disabled="saving || (!!editing && !doneCount)" @click="advance">
-          {{ mainLabel }}
-        </button>
+        <!-- 最後のセットの後は、記録を終えるボタンのすぐ上で聞く -->
+        <ShoulderPick v-if="shoulderBelow" v-model="form.shoulder" class="border-t-2 border-ink px-5 pt-2 pb-4" />
+        <div :class="calibrating ? 'flex' : ''">
+          <button
+            v-if="!editing && active !== null && doneCount"
+            class="w-full border-t-2 border-ink font-bold"
+            :class="calibrating ? 'min-h-18 text-lg' : 'min-h-12 text-sm'"
+            :disabled="saving"
+            @click="finish"
+          >
+            {{ calibrating ? `${doneCount}セットで終える` : `${doneCount}セットで記録を終える` }}
+          </button>
+          <button
+            class="btn btn-go !min-h-18"
+            :class="calibrating && doneCount && active !== null ? '!px-2 text-lg' : 'text-xl'"
+            :disabled="saving || (!!editing && !doneCount)"
+            @click="advance"
+          >
+            {{ mainLabel }}
+          </button>
+        </div>
       </div>
     </div>
   </main>

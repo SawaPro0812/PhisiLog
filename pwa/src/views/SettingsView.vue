@@ -124,9 +124,15 @@ async function logout(): Promise<void> {
           inputmode="decimal"
           :placeholder="app.monthly && !app.monthly.manual ? `自動 ${formatKg(app.monthly.kg)}` : `自動`"
       /></label>
-      <label class="row">次のジムの日<input v-model="me.nextGymDate" type="date" :min="app.today" /></label>
-      <p class="py-3 text-xs leading-relaxed text-sub">
-        今月の目標は、空なら期限までの残りを月割りで出します。ジムの日を入れると、前日の自宅メニューで胸と脚を避けます。
+      <label class="row"
+        >次のジムの日<input
+          v-model="me.nextGymDate"
+          type="date"
+          :min="app.today"
+          :class="{ 'is-empty': !me.nextGymDate }"
+      /></label>
+      <p class="note py-3 text-sub">
+        今月の目標は、<wbr />空なら<wbr />期限までの残りを<wbr />月割りで出します。<wbr />ジムの日を入れると、<wbr />前日の自宅メニューで<wbr />胸と脚を避けます。
       </p>
       <button class="btn btn-ink">自分と目標を保存</button>
     </form>

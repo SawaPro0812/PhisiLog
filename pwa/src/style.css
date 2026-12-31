@@ -13,7 +13,8 @@
  * - カードや影、角丸で囲まない。罫線と余白で区切る
  * - go(オレンジ)は「今やること」だけに使う
  * - 終わったものは ink で塗りつぶす
- * - 重量・回数は細長い数字書体で大きく出す
+ * - 重量・回数は細長い数字書体で大きく出す。書体を当てるのは数字だけで、kg・回・セットは unit で添える
+ * - 2行以上になる説明文は note。語の途中で折り返さないよう、文節に <wbr> を入れる
  */
 @theme {
   --color-ink: #15181d;
@@ -85,6 +86,20 @@ button:disabled {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
   }
+  /* 数字に添える単位。大きさは隣の数字に合わせて決まる */
+  .unit {
+    margin-left: 0.12em;
+    font-family: var(--font-sans);
+    font-size: max(13px, 0.46em);
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .note {
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
   /* 見出しの下の太い罫線 */
   .rule {
     border-bottom: 2px solid var(--color-ink);
@@ -139,6 +154,12 @@ button:disabled {
   .row > input::placeholder {
     font-family: var(--font-sans);
     font-size: 14px;
+    font-weight: 400;
+    color: var(--color-sub);
+  }
+  .row > input[type='date'].is-empty {
+    font-family: var(--font-sans);
+    font-size: 16px;
     font-weight: 400;
     color: var(--color-sub);
   }

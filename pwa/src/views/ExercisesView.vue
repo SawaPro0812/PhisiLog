@@ -43,7 +43,9 @@ const toggle = (e: Exercise): void => app.saveExercise({ ...e, archived: !e.arch
 <template>
   <main class="page">
     <SubHeader title="種目の管理" fallback="/settings" />
-    <p class="py-3 text-sm">使わない種目は隠せます。過去の記録は残り、今日の1種目には出なくなります。</p>
+    <p class="note py-3">
+      使わない種目は隠せます。<wbr />過去の記録は残り、<wbr />「今日の1種目」には<wbr />出なくなります。
+    </p>
     <ul class="border-t border-line">
       <li v-for="e in app.exercises" :key="e.id" class="row">
         <span class="flex-1" :class="e.archived ? 'text-sub line-through' : 'font-bold'">{{ e.name }}</span>

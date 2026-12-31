@@ -49,13 +49,13 @@ const range = (t: V1Totals): string => `${t.dates[0]} 〜 ${t.dates.at(-1)}(${t.
 <template>
   <main class="page flex flex-col gap-5">
     <SubHeader title="前の記録を移す" fallback="/settings" />
-    <p class="text-sm leading-relaxed">
-      Mac の pwa フォルダで <code class="font-bold">npm run export:v1</code> を実行し、できた
-      <code class="font-bold">.migration/phisilog-v1.json</code> を選んでください。
+    <p class="note">
+      Mac の pwa フォルダで <code class="font-bold">npm run export:v1</code> を実行し、<wbr />できた
+      <code class="font-bold">.migration/phisilog-v1.json</code> を<wbr />選んでください。
     </p>
-    <p v-if="already" class="border-2 border-ink p-3 text-sm">
-      すでに{{ already }}件を移しています。もう一度行うと、移した記録は前の PhisiLog
-      の内容に戻ります(増えることはありません)。
+    <p v-if="already" class="note border-y border-line py-3">
+      すでに{{ already }}件を<wbr />移しています。<wbr />もう一度行うと、<wbr />移した記録は<wbr />前の PhisiLog
+      の内容に<wbr />戻ります<wbr />(増えることは<wbr />ありません)。
     </p>
     <label class="text-sm"
       >移行ファイル<input
@@ -66,7 +66,7 @@ const range = (t: V1Totals): string => `${t.dates[0]} 〜 ${t.dates.at(-1)}(${t.
     /></label>
     <p v-if="error" role="alert" class="text-sm font-bold text-danger">{{ error }}</p>
 
-    <section v-if="file" class="border-t-2 border-ink pt-2 text-sm leading-relaxed">
+    <section v-if="file" class="border-t-2 border-ink note pt-2">
       <h2 class="mb-1 text-lg font-extrabold">移す記録</h2>
       <p>{{ file.totals.sets }}セット / 総重量 {{ file.totals.volume }}kg</p>
       <p>{{ range(file.totals) }}</p>
@@ -74,10 +74,11 @@ const range = (t: V1Totals): string => `${t.dates[0]} 〜 ${t.dates.at(-1)}(${t.
     <button v-if="file && !result" class="btn btn-ink" :disabled="busy" @click="run">
       {{ busy ? '取り込んでいます' : '取り込む' }}
     </button>
-    <section v-if="result" role="status" class="border-t-2 border-ink pt-2 text-sm leading-relaxed">
+    <section v-if="result" role="status" class="border-t-2 border-ink note pt-2">
       <h2 class="mb-1 text-lg font-extrabold" :class="result.ok ? '' : 'text-danger'">
-        {{ result.ok ? '取り込みました。元の記録と一致しています' : '元の記録と一致しません' }}
+        {{ result.ok ? '取り込みました' : '元の記録と一致しません' }}
       </h2>
+      <p v-if="result.ok">元の記録と一致しています</p>
       <p>保存後: {{ result.after.sets }}セット / 総重量 {{ result.after.volume }}kg</p>
       <p>{{ range(result.after) }}</p>
     </section>

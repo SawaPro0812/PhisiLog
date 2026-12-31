@@ -32,8 +32,8 @@ onMounted(() => void app.init());
     </RouterView>
     <TabBar v-if="$route.meta.tab" />
   </template>
-  <main v-else class="page flex flex-col justify-end gap-6 bg-go">
-    <p role="status" class="text-2xl font-extrabold">{{ app.bootError ?? '読み込んでいます' }}</p>
+  <main v-else class="page flex flex-col justify-end gap-6">
+    <p role="status" class="text-xl font-extrabold">{{ app.bootError ?? '読み込んでいます' }}</p>
     <button v-if="app.bootError" class="btn btn-ink" @click="app.retry()">もう一度読み込む</button>
   </main>
   <ToastHost />

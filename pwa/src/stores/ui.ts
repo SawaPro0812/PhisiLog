@@ -21,7 +21,7 @@ export const useUiStore = defineStore('ui', () => {
   function toast(message: string, o: Partial<Omit<Toast, 'id' | 'message'>> & { sticky?: boolean } = {}): void {
     const id = ++seq;
     toasts.value = [...toasts.value, { id, message, kind: o.kind ?? 'info', action: o.action }];
-    if (!o.sticky) setTimeout(() => dismiss(id), o.kind === 'error' ? 6000 : 2500);
+    if (!o.sticky) setTimeout(() => dismiss(id), o.kind === 'error' || o.action ? 6000 : 2500);
   }
   return { toasts, selectedDate, toast, dismiss };
 });

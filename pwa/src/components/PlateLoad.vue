@@ -45,7 +45,7 @@ const drawn = computed(() => {
     </svg>
     <p class="text-sm">
       <template v-if="plates.length"
-        >片側に <span class="num text-xl">{{ plates.join(' + ') }}</span></template
+        >片側に <span class="num text-xl">{{ plates.join(' + ') }}</span><span class="unit">kg</span></template
       ><template v-else>バーだけ</template>
       <span class="block text-xs text-sub">バー{{ BAR_KG }}kgの場合</span>
     </p>

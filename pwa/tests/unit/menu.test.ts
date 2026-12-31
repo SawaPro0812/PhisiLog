@@ -70,6 +70,15 @@ describe('ジムとの重なり', () => {
 
 describe('ジムの日', () => {
   const G = { place: 'gym' as const };
+  it('今日の場所を選ぶと予定日より優先し、予定日は次の判定に残る', () => {
+    const base = { today: '2027-01-10', sessions: [], exercises: EX, shoulder: null };
+    expect(id(planToday({ ...base, nextGymDate: '2027-01-12', gymToday: true }))).toBe('squat');
+    expect(id(planToday({ ...base, nextGymDate: '2027-01-10', gymToday: false }))).toBe('one-hand-row');
+    const back = [one('2027-01-09', 'one-hand-row')];
+    expect(id(planToday({ ...base, sessions: back, nextGymDate: '2027-01-11', gymToday: false }))).toBe(
+      'shoulder-press',
+    );
+  });
   it('初回はスクワットとデッドリフトを計測し、3つ終えたら完了', () => {
     const d = '2027-01-10';
     const log: Session[] = [];

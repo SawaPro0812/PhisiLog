@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import SetsText from '@/components/SetsText.vue';
 import { addMonths, calendarCells, formatMd, monthOf, WEEKDAYS } from '@/domain/date';
-import { setsText } from '@/domain/format';
 import { byNewest } from '@/domain/progression';
 import { BODY_PART_LABEL, BODY_PARTS, SHOULDER_LABEL } from '@/domain/types';
 import { useAppStore } from '@/stores/app';
@@ -38,10 +38,10 @@ function start(id: string): void {
     <section aria-label="カレンダー">
       <div class="rule flex items-center justify-between">
         <h1 class="flex items-baseline gap-1 font-bold">
-          <span class="num text-5xl leading-none">{{ Number(month.slice(5)) }}</span>月<span
-            class="num ml-2 text-lg text-sub"
-            >{{ month.slice(0, 4) }}</span
-          >
+          <span class="text-5xl leading-none"
+            ><span class="num">{{ Number(month.slice(5)) }}</span
+            ><span class="unit">月</span></span
+          ><span class="num ml-2 text-lg text-sub">{{ month.slice(0, 4) }}</span>
         </h1>
         <div class="-mr-3 flex">
           <button
@@ -95,15 +95,20 @@ function start(id: string): void {
             <span class="font-bold">{{ app.exerciseById.get(s.exerciseId)?.name ?? '不明な種目' }}</span>
             <span v-if="s.shoulder" class="shrink-0 text-sm">肩: {{ SHOULDER_LABEL[s.shoulder] }}</span>
           </span>
-          <span v-if="app.exerciseById.get(s.exerciseId)" class="num block text-xl leading-snug">{{
-            setsText(app.exerciseById.get(s.exerciseId)!, s.sets)
-          }}</span>
+          <SetsText
+            v-if="app.exerciseById.get(s.exerciseId)"
+            :exercise="app.exerciseById.get(s.exerciseId)!"
+            :sets="s.sets"
+            class="mt-1 text-[22px] leading-snug"
+          />
           <span v-if="s.memo" class="mt-1 block text-sm whitespace-pre-line text-sub">{{ s.memo }}</span>
         </RouterLink>
       </li>
     </ul>
 
-    <button class="btn btn-line mt-5" :aria-expanded="picking" @click="picking = !picking">種目を選んで記録</button>
+    <button class="btn btn-line mt-5" :aria-expanded="picking" @click="picking = !picking">
+      {{ selected === app.today ? '種目を選んで記録' : `${formatMd(selected)}に記録する` }}
+    </button>
     <section v-if="picking" aria-label="種目を選ぶ">
       <div v-for="g in groups" :key="g.part" class="flex border-b border-line">
         <h3 class="w-14 shrink-0 pt-4 text-sm text-sub">{{ BODY_PART_LABEL[g.part] }}</h3>

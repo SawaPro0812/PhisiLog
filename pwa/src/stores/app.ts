@@ -4,7 +4,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { todayJst } from '@/domain/date';
 import { planToday, updateShoulder } from '@/domain/menu';
 import { gapView, monthlyTarget, totalOf } from '@/domain/strength';
-import type { Exercise, Profile, Rival, Session, ShoulderStatus } from '@/domain/types';
+import type { DateStr, Exercise, Place, Profile, Rival, Session, ShoulderNow, ShoulderStatus } from '@/domain/types';
 import { auth } from '@/firebase';
 import * as authService from '@/services/authService';
 import * as data from '@/services/dataService';
@@ -12,6 +12,20 @@ import { useUiStore } from './ui';
 
 export type Status = 'loading' | 'signedOut' | 'noAccess' | 'ready';
 const RIVAL_ID = 'main';
+const PLACE_KEY = 'phisilog:place';
+
+/** 今日の場所。その日だけの選択なので端末に置き、次のジムの予定日とは分ける */
+interface PlaceToday {
+  date: DateStr;
+  place: Place;
+}
+function loadPlace(): PlaceToday | null {
+  try {
+    return JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null') as PlaceToday | null;
+  } catch {
+    return null;
+  }
+}
 
 export const useAppStore = defineStore('app', () => {
   const ui = useUiStore();
@@ -27,6 +41,7 @@ export const useAppStore = defineStore('app', () => {
   /** まだサーバーに届いていない記録がある */
   const pending = ref(false);
   const today = ref(todayJst());
+  const placeToday = ref(loadPlace());
 
   /** 端末内への保存を待っている記録 */
   const waiting = new Set<{ id: string; updatedAt: number; resolve: (ok: boolean) => void }>();
@@ -157,12 +172,18 @@ export const useAppStore = defineStore('app', () => {
       : null,
   );
   const shoulder = computed(() => profile.value?.shoulderNow?.status ?? null);
+  const isGym = computed(() =>
+    placeToday.value?.date === today.value
+      ? placeToday.value.place === 'gym'
+      : profile.value?.nextGymDate === today.value,
+  );
   const plan = computed(() =>
     planToday({
       today: today.value,
       sessions: sessions.value,
       exercises: exercises.value,
       nextGymDate: profile.value?.nextGymDate ?? null,
+      gymToday: isGym.value,
       shoulder: shoulder.value,
     }),
   );
@@ -183,8 +204,20 @@ export const useAppStore = defineStore('app', () => {
   const saveExercise = (e: Exercise): void => write(data.saveExercise(uid(), e));
   const saveRival = (r: Omit<Rival, 'id'>): void => write(data.saveRival(uid(), { ...r, id: RIVAL_ID }));
   const deleteSession = (id: string): void => write(data.deleteSession(uid(), id));
-  const setShoulder = (s: ShoulderStatus): void =>
-    updateProfile({ shoulderNow: updateShoulder(profile.value?.shoulderNow ?? null, s, today.value) });
+  /** 変える前の状態を返す。押し間違えたときに、始まった日ごと戻すため */
+  function setShoulder(s: ShoulderStatus): ShoulderNow | null {
+    const before = profile.value?.shoulderNow ?? null;
+    updateProfile({ shoulderNow: updateShoulder(before, s, today.value) });
+    return before && { ...before };
+  }
+  function setPlace(place: Place): void {
+    placeToday.value = { date: today.value, place };
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify(placeToday.value));
+    } catch {
+      // 残せなくても、開いている間は効く
+    }
+  }
 
   /**
    * 端末内に保存できたら true。圏外でも、ここまで来ればアプリを閉じても消えない
@@ -226,6 +259,7 @@ export const useAppStore = defineStore('app', () => {
     total,
     monthly,
     shoulder,
+    isGym,
     plan,
     init,
     retry,
@@ -236,6 +270,7 @@ export const useAppStore = defineStore('app', () => {
     saveSession,
     deleteSession,
     setShoulder,
+    setPlace,
     newSessionId: () => data.newSessionId(uid()),
     newExerciseId: () => data.newExerciseId(uid()),
   };

@@ -53,13 +53,15 @@ interface Input {
   sessions: Session[];
   exercises: Exercise[];
   nextGymDate: DateStr | null;
+  /** 今日の場所を選んだとき。選んでいなければ予定日で決める */
+  gymToday?: boolean;
   shoulder: ShoulderStatus | null;
 }
 
 export function planToday(input: Input): TodayPlan {
   const past = input.sessions.filter((s) => s.date <= input.today).sort(byNewest);
   const ctx = { ...input, sessions: past };
-  return input.nextGymDate === input.today ? planGym(ctx) : planHome(ctx);
+  return (input.gymToday ?? input.nextGymDate === input.today) ? planGym(ctx) : planHome(ctx);
 }
 
 function planGym({ today, sessions, exercises, shoulder }: Input): TodayPlan {
